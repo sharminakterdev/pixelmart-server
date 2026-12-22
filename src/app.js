@@ -3,7 +3,9 @@ import express from "express";
 import cors from "cors";
 import productRoutes from "./routes/product.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
+import sellerRoutes from "./routes/seller.routes.js";
 import stripe from "./config/stripe.js";
+import orderRoutes from "./routes/order.routes.js";
 import {
   verifyToken,
   verifyAdmin,
@@ -27,6 +29,9 @@ app.use(express.json());
 app.use("/api/products", productRoutes);
 // Admin Routes
 app.use("/api/admin", adminRoutes);
+// Seller Routes
+app.use("/api/seller", sellerRoutes);
+app.use("/api/orders", orderRoutes);
 // General Protected Route
 app.get("/api/test/protected", verifyToken, (req, res) => {
   res.status(200).json({

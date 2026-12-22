@@ -35,12 +35,11 @@ const productSchema = new mongoose.Schema(
       required: true,
     },
 
-    seller: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
-    },
-
+  seller: {
+  type: String,
+  required: true,
+  index: true,
+},
     status: {
       type: String,
       enum: ["pending", "approved", "rejected"],

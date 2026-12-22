@@ -1,6 +1,8 @@
 
+
 import mongoose from "mongoose";
 import Product from "../models/Product.js";
+import Order from "../models/Order.js";
 
 const getAdminOverview = async (req, res) => {
   try {
@@ -12,13 +14,27 @@ const getAdminOverview = async (req, res) => {
       totalBuyers,
       totalProducts,
       pendingProducts,
+      totalOrders,
+      revenueResult,
     ] = await Promise.all([
       users.countDocuments(),
       users.countDocuments({ role: "seller" }),
       users.countDocuments({ role: "buyer" }),
       Product.countDocuments(),
       Product.countDocuments({ status: "pending" }),
+      Order.countDocuments(),
+      Order.aggregate([
+        { $match: { paymentStatus: "paid" } },
+        {
+          $group: {
+            _id: null,
+            totalRevenue: { $sum: "$totalAmount" },
+          },
+        },
+      ]),
     ]);
+
+    const grossRevenue = revenueResult[0]?.totalRevenue || 0;
 
     return res.status(200).json({
       success: true,
@@ -29,6 +45,8 @@ const getAdminOverview = async (req, res) => {
         totalBuyers,
         totalProducts,
         pendingProducts,
+        totalOrders,
+        grossRevenue,
       },
     });
   } catch (error) {
@@ -37,10 +55,8 @@ const getAdminOverview = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch admin overview",
-      error: error.message,
     });
   }
 };
 
 export { getAdminOverview };
-

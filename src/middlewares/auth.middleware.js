@@ -61,14 +61,17 @@ const verifyAdmin = (req, res, next) => {
   }
   next();
 };
-
 const verifySeller = (req, res, next) => {
+  console.log("Current user:", req.user);
+  console.log("Current role:", req.user?.role);
+
   if (req.user?.role !== "seller") {
     return res.status(403).json({
       success: false,
       message: "Access denied. Seller only.",
     });
   }
+
   next();
 };
 
