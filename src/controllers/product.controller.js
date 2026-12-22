@@ -2,7 +2,7 @@
 import Product from "../models/Product.js";
 
 // Get Featured Approved Products
-const getFeaturedProducts = async (req, res) => {
+export const getFeaturedProducts = async (req, res) => {
   try {
     const products = await Product.find({
       status: "approved",
@@ -24,5 +24,3 @@ const getFeaturedProducts = async (req, res) => {
     });
   }
 };
-
-export { getFeaturedProducts };

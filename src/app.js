@@ -2,7 +2,8 @@
 import express from "express";
 import cors from "cors";
 import productRoutes from "./routes/product.routes.js";
-
+import adminRoutes from "./routes/admin.routes.js";
+import stripe from "./config/stripe.js";
 import {
   verifyToken,
   verifyAdmin,
@@ -24,7 +25,8 @@ app.use(express.json());
 
 // Product Routes
 app.use("/api/products", productRoutes);
-
+// Admin Routes
+app.use("/api/admin", adminRoutes);
 // General Protected Route
 app.get("/api/test/protected", verifyToken, (req, res) => {
   res.status(200).json({
@@ -75,7 +77,25 @@ app.get(
     });
   }
 );
+// Stripe Connection Test
+app.get("/api/test/stripe", async (req, res) => {
+  try {
+    const account = await stripe.accounts.retrieve();
 
+    res.status(200).json({
+      success: true,
+      message: "Stripe connected successfully!",
+      accountId: account.id,
+    });
+  } catch (error) {
+    console.error("Stripe connection error:", error.message);
+
+    res.status(500).json({
+      success: false,
+      message: "Stripe connection failed.",
+    });
+  }
+});
 // Home Route
 app.get("/", (req, res) => {
   res.status(200).json({
