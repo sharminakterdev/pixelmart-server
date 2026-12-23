@@ -1,8 +1,9 @@
 
+import mongoose from "mongoose";
+
 const verifyToken = async (req, res, next) => {
   try {
     const cookie = req.headers.cookie;
-    console.log("Cookie received:", Boolean(cookie));
 
     if (!cookie) {
       return res.status(401).json({
@@ -35,16 +36,48 @@ const verifyToken = async (req, res, next) => {
       });
     }
 
+    const usersCollection = mongoose.connection.db.collection("user");
+
+    // Find user using unique email
+    const dbUser = await usersCollection.findOne(
+      { email: data.user.email },
+      {
+        projection: {
+          status: 1,
+          role: 1,
+          name: 1,
+          email: 1,
+        },
+      }
+    );
+
+    if (!dbUser) {
+      console.log("User not found:", data.user.email);
+
+      return res.status(401).json({
+        success: false,
+        message: "User account not found.",
+      });
+    }
+
+    if (dbUser.status === "suspended") {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been suspended.",
+      });
+    }
+
     req.user = {
       id: data.user.id,
       email: data.user.email,
-      name: data.user.name,
-      role: data.user.role,
+      name: dbUser.name || data.user.name,
+      role: dbUser.role || data.user.role,
+      status: dbUser.status || "active",
     };
 
     next();
   } catch (error) {
-    console.error("Authentication error:", error.message);
+    console.error("Authentication error:", error);
 
     return res.status(500).json({
       success: false,
@@ -60,12 +93,11 @@ const verifyAdmin = (req, res, next) => {
       message: "Access denied. Admin only.",
     });
   }
+
   next();
 };
-const verifySeller = (req, res, next) => {
-  console.log("Current user:", req.user);
-  console.log("Current role:", req.user?.role);
 
+const verifySeller = (req, res, next) => {
   if (req.user?.role !== "seller") {
     return res.status(403).json({
       success: false,
@@ -83,6 +115,7 @@ const verifyBuyer = (req, res, next) => {
       message: "Access denied. Buyer only.",
     });
   }
+
   next();
 };
 

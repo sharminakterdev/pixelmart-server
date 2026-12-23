@@ -186,6 +186,114 @@ const rejectProduct = async (req, res) => {
 };
 
 // ==========================================
+// Get All Users
+// ==========================================
+const getAllUsers = async (req, res) => {
+  try {
+    const usersCollection = mongoose.connection.db.collection("user");
+
+    const users = await usersCollection
+      .find(
+        {},
+        {
+          projection: {
+            _id: 1,
+            name: 1,
+            email: 1,
+            role: 1,
+            status: 1,
+            image: 1,
+            createdAt: 1,
+          },
+        }
+      )
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    return res.status(200).json({
+      success: true,
+      message: "Users fetched successfully.",
+      data: users,
+    });
+  } catch (error) {
+    console.error("Get all users error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch users.",
+    });
+  }
+};
+
+// ==========================================
+// Update User Account Status
+// ==========================================
+const updateUserStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user ID.",
+      });
+    }
+
+    if (!["active", "suspended"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid account status.",
+      });
+    }
+
+    const usersCollection = mongoose.connection.db.collection("user");
+
+    const user = await usersCollection.findOne({
+      _id: new mongoose.Types.ObjectId(id),
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    if (
+      user.id === req.user.id ||
+      user._id.toString() === req.user.id
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot change your own account status.",
+      });
+    }
+
+    await usersCollection.updateOne(
+      { _id: user._id },
+      { $set: { status } }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `User account ${status} successfully.`,
+      data: {
+        id: user._id,
+        status,
+      },
+    });
+  } catch (error) {
+    console.error("Update user status error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update user status.",
+    });
+  }
+};
+
+// ==========================================
 // Exports
 // ==========================================
 export {
@@ -193,4 +301,6 @@ export {
   getPendingProducts,
   approveProduct,
   rejectProduct,
+  getAllUsers,
+  updateUserStatus,
 };
