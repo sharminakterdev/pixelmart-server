@@ -1,7 +1,10 @@
-
 import express from "express";
 
-import { getSellerOverview } from "../controllers/seller.controller.js";
+import {
+  getSellerOverview,
+  getSellerEarnings,
+  getSellerSales,
+} from "../controllers/seller.controller.js";
 
 import {
   verifyToken,
@@ -16,6 +19,22 @@ router.get(
   verifyToken,
   verifySeller,
   getSellerOverview
+);
+
+// Seller Earnings
+router.get(
+  "/earnings",
+  verifyToken,
+  verifySeller,
+  getSellerEarnings
+);
+
+// Seller Sales
+router.get(
+  "/sales",
+  verifyToken,
+  verifySeller,
+  getSellerSales
 );
 
 export default router;

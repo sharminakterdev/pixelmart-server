@@ -6,6 +6,8 @@ import adminRoutes from "./routes/admin.routes.js";
 import sellerRoutes from "./routes/seller.routes.js";
 import stripe from "./config/stripe.js";
 import orderRoutes from "./routes/order.routes.js";
+import reviewRoutes from "./routes/review.routes.js";
+import sellerProfileRoutes from "./routes/sellerProfile.routes.js";
 import {
   verifyToken,
   verifyAdmin,
@@ -32,6 +34,8 @@ app.use("/api/admin", adminRoutes);
 // Seller Routes
 app.use("/api/seller", sellerRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/reviews", reviewRoutes);
+app.use("/api/seller/profile", sellerProfileRoutes);
 // General Protected Route
 app.get("/api/test/protected", verifyToken, (req, res) => {
   res.status(200).json({

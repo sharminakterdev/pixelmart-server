@@ -1,5 +1,12 @@
+
 import express from "express";
-import { getAdminOverview } from "../controllers/admin.controller.js";
+import {
+  getAdminOverview,
+  getPendingProducts,
+  approveProduct,
+  rejectProduct,
+} from "../controllers/admin.controller.js";
+
 import {
   verifyToken,
   verifyAdmin,
@@ -7,22 +14,12 @@ import {
 
 const router = express.Router();
 
-console.log("ADMIN ROUTES FILE LOADED");
+router.get("/overview", verifyToken, verifyAdmin, getAdminOverview);
 
-// Temporary test route
-router.get("/ping", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Admin routes are working!",
-  });
-});
+router.get("/products/pending", verifyToken, verifyAdmin, getPendingProducts);
 
-// Admin Dashboard Overview
-router.get(
-  "/overview",
-  verifyToken,
-  verifyAdmin,
-  getAdminOverview
-);
+router.patch("/products/:id/approve", verifyToken, verifyAdmin, approveProduct);
+
+router.patch("/products/:id/reject", verifyToken, verifyAdmin, rejectProduct);
 
 export default router;

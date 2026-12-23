@@ -2,6 +2,7 @@
 const verifyToken = async (req, res, next) => {
   try {
     const cookie = req.headers.cookie;
+    console.log("Cookie received:", Boolean(cookie));
 
     if (!cookie) {
       return res.status(401).json({
