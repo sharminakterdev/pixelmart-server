@@ -1,4 +1,3 @@
-
 import express from "express";
 
 import {
@@ -11,22 +10,38 @@ import {
 } from "../controllers/admin.controller.js";
 
 import {
-  verifyToken,
-  verifyAdmin,
-} from "../middlewares/auth.middleware.js";
+  getSellerApplications,
+  reviewSellerApplication,
+} from "../controllers/sellerApplication.controller.js";
+
+import {
+  getAllReviews,
+  removeReview,
+} from "../controllers/review.controller.js";
+
+import { getAllOrders } from "../controllers/Order.controller.js";
+import { verifyToken, verifyAdmin } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
-// Admin dashboard
-router.get("/overview", verifyToken, verifyAdmin, getAdminOverview);
+router.use(verifyToken, verifyAdmin);
 
-// Product management
-router.get("/products/pending", verifyToken, verifyAdmin, getPendingProducts);
-router.patch("/products/:id/approve", verifyToken, verifyAdmin, approveProduct);
-router.patch("/products/:id/reject", verifyToken, verifyAdmin, rejectProduct);
+router.get("/overview", getAdminOverview);
 
-// User management
-router.get("/users", verifyToken, verifyAdmin, getAllUsers);
-router.patch("/users/:id/status", verifyToken, verifyAdmin, updateUserStatus);
+router.get("/products/pending", getPendingProducts);
+router.patch("/products/:id/approve", approveProduct);
+router.patch("/products/:id/reject", rejectProduct);
+
+router.get("/users", getAllUsers);
+router.patch("/users/:id/status", updateUserStatus);
+
+router.get("/seller-applications", getSellerApplications);
+router.patch("/seller-applications/:id/review", reviewSellerApplication);
+
+router.get("/orders", getAllOrders);
+
+router.get("/reviews", getAllReviews);
+router.patch("/reviews/:id/remove", removeReview);
 
 export default router;
+

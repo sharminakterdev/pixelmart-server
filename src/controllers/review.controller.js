@@ -12,8 +12,9 @@ export const getSellerReviews = async (req, res) => {
     const productIds = products.map((product) => product._id);
 
     const filter = {
-      product: { $in: productIds },
-    };
+  product: { $in: productIds },
+  isRemoved: false,
+};
 
    if (productId) {
   filter.product = productIds.find(
@@ -48,6 +49,63 @@ export const getSellerReviews = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch reviews",
+    });
+  }
+};
+// Admin: Get All Reviews
+export const getAllReviews = async (req, res) => {
+  try {
+    const reviews = await Review.find()
+      .populate("product", "name thumbnail")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.json({ success: true, reviews });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch reviews",
+    });
+  }
+};
+
+// Admin: Remove Review
+export const removeReview = async (req, res) => {
+  try {
+    const { reason } = req.body;
+
+    if (!reason?.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Moderation reason is required",
+      });
+    }
+
+    const review = await Review.findByIdAndUpdate(
+      req.params.id,
+      {
+        isRemoved: true,
+        moderationReason: reason.trim(),
+        moderatedAt: new Date(),
+      },
+      { new: true }
+    );
+
+    if (!review) {
+      return res.status(404).json({
+        success: false,
+        message: "Review not found",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Review removed successfully",
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to remove review",
     });
   }
 };

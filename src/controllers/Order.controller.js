@@ -39,3 +39,21 @@ export const getSellerOrders = async (req, res) => {
     });
   }
 };
+// Admin: Get All Orders
+export const getAllOrders = async (req, res) => {
+  try {
+    const orders = await Order.find()
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.status(200).json({
+      success: true,
+      orders,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch all orders",
+    });
+  }
+};

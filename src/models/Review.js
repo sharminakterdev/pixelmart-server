@@ -26,6 +26,18 @@ const reviewSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    isRemoved: {
+  type: Boolean,
+  default: false,
+},
+moderationReason: {
+  type: String,
+  default: "",
+},
+moderatedAt: {
+  type: Date,
+  default: null,
+},
   },
   { timestamps: true }
 );

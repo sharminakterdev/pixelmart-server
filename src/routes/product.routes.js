@@ -1,8 +1,8 @@
-
 import express from "express";
 
 import {
   getFeaturedProducts,
+  getAllProducts,
   createProduct,
   getMyProducts,
   updateProduct,
@@ -16,19 +16,14 @@ import {
 
 const router = express.Router();
 
-// Public: Get Featured Products
+// Public Routes
+router.get("/", getAllProducts);
 router.get("/featured", getFeaturedProducts);
 
-// Seller: Create Product
+// Seller Routes
 router.post("/", verifyToken, verifySeller, createProduct);
-
-// Seller: Get Own Products
 router.get("/my-products", verifyToken, verifySeller, getMyProducts);
-
-// Seller: Update Own Product
 router.patch("/:id", verifyToken, verifySeller, updateProduct);
-
-// Seller: Delete Own Product
 router.delete("/:id", verifyToken, verifySeller, deleteProduct);
 
 export default router;
