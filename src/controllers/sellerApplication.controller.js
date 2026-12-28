@@ -57,6 +57,35 @@ export const getSellerApplications = async (req, res) => {
   }
 };
 
+// Applicant: Get My Application Status
+export const getMySellerApplication = async (req, res) => {
+  try {
+    const application = await SellerApplication.findOne({
+      userId: req.user.id,
+    }).sort({ createdAt: -1 });
+
+    if (!application) {
+      return res.status(200).json({
+        success: true,
+        message: "No seller application submitted yet.",
+        data: null,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Application status fetched successfully.",
+      data: application,
+    });
+  } catch (error) {
+    console.error("Get seller application error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch application status.",
+    });
+  }
+};
+
 // Admin: Approve or Reject
 export const reviewSellerApplication = async (req, res) => {
   try {

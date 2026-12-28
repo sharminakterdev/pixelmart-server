@@ -69,6 +69,7 @@ export const getSellerOverview = async (req, res) => {
                 $multiply: [
                   "$items.price",
                   { $ifNull: ["$items.quantity", 1] },
+                  0.9,
                 ],
               },
             },
@@ -84,9 +85,19 @@ export const getSellerOverview = async (req, res) => {
           },
         },
         {
+          $lookup: {
+            from: "reviews",
+            localField: "_id",
+            foreignField: "product",
+            as: "reviews",
+          },
+        },
+        { $unwind: "$reviews" },
+        { $match: { "reviews.isRemoved": { $ne: true } } },
+        {
           $group: {
             _id: null,
-            averageRating: { $avg: "$rating" },
+            averageRating: { $avg: "$reviews.rating" },
           },
         },
       ]),
@@ -120,6 +131,7 @@ export const getSellerOverview = async (req, res) => {
                 $multiply: [
                   "$items.price",
                   { $ifNull: ["$items.quantity", 1] },
+                  0.9,
                 ],
               },
             },

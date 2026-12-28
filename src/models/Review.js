@@ -42,6 +42,9 @@ moderatedAt: {
   { timestamps: true }
 );
 
+reviewSchema.index({ product: 1, buyer: 1 }, { unique: true });
+reviewSchema.index({ product: 1, isRemoved: 1, createdAt: -1 });
+
 const Review = mongoose.model("Review", reviewSchema);
 
 export default Review;

@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Product from "../models/Product.js";
+import { isOptionalHttpUrl } from "../utils/validation.js";
 
 // Get Seller Profile
 
@@ -48,16 +49,21 @@ export const getSellerProfile = async (req, res) => {
 
 // Update Seller Profile
 export const updateSellerProfile = async (req, res) => {
-   console.log("UPDATE PROFILE API CALLED:", req.body);
   try {
     const { name, image, bio, phone } = req.body;
 
-    const updates = {};
+    if (image !== undefined && !isOptionalHttpUrl(image)) {
+      return res.status(400).json({
+        success: false,
+        message: "Profile photo must be a valid HTTP or HTTPS URL.",
+      });
+    }
 
-    if (name !== undefined) updates.name = name;
-    if (image !== undefined) updates.image = image;
-    if (bio !== undefined) updates.bio = bio;
-    if (phone !== undefined) updates.phone = phone;
+    const updates = {};
+    if (name !== undefined) updates.name = String(name).trim();
+    if (image !== undefined) updates.image = image.trim();
+    if (bio !== undefined) updates.bio = String(bio).trim();
+    if (phone !== undefined) updates.phone = String(phone).trim();
 
     const users = mongoose.connection.db.collection("user");
 

@@ -14,6 +14,11 @@ const productSchema = new mongoose.Schema(
       required: true,
     },
 
+    shortDescription: {
+      type: String,
+      default: "",
+    },
+
     price: {
       type: Number,
       required: true,
@@ -32,18 +37,82 @@ const productSchema = new mongoose.Schema(
 
     productFile: {
       type: String,
-      required: true,
+      default: "",
+      select: false,
     },
 
-  seller: {
-  type: String,
-  required: true,
-  index: true,
-},
+    productFileData: {
+      type: Buffer,
+      select: false,
+    },
+
+    productFileName: {
+      type: String,
+      default: "",
+      select: false,
+    },
+
+    productFileMimeType: {
+      type: String,
+      default: "application/octet-stream",
+      select: false,
+    },
+
+    productFileSize: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
+
+    productFileKey: {
+      type: String,
+      default: "",
+      select: false,
+    },
+
+    previewImages: {
+      type: [String],
+      default: [],
+    },
+
+    tags: {
+      type: [String],
+      default: [],
+      index: true,
+    },
+
+    fileType: {
+      type: String,
+      default: "",
+      index: true,
+    },
+
+    fileSize: {
+      type: String,
+      default: "",
+    },
+
+    discountPrice: {
+      type: Number,
+      min: 0,
+      default: null,
+    },
+
+    seller: {
+      type: String,
+      required: true,
+      index: true,
+    },
+
     status: {
       type: String,
-      enum: ["pending", "approved", "rejected"],
+      enum: ["pending", "approved", "rejected", "archived"],
       default: "pending",
+      index: true,
+    },
+    rejectionReason: {
+      type: String,
+      default: "",
     },
 
     rating: {
@@ -60,6 +129,11 @@ const productSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+productSchema.index({ status: 1, createdAt: -1 });
+productSchema.index({ status: 1, totalSales: -1 });
+productSchema.index({ status: 1, price: 1 });
+productSchema.index({ status: 1, rating: -1 });
 
 const Product = mongoose.model("Product", productSchema);
 

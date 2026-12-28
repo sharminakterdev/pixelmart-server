@@ -24,6 +24,15 @@ const orderItemSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    regularPrice: {
+      type: Number,
+      min: 0,
+    },
+    discountAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
     quantity: {
   type: Number,
   required: true,
@@ -95,6 +104,10 @@ const orderSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+orderSchema.index({ buyerId: 1, paymentStatus: 1, paidAt: -1 });
+orderSchema.index({ paymentStatus: 1, paidAt: -1, "items.sellerId": 1 });
+orderSchema.index({ buyerId: 1, createdAt: -1 });
 
 const Order = mongoose.model("Order", orderSchema);
 

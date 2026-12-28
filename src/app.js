@@ -11,6 +11,8 @@ import sellerProfileRoutes from "./routes/sellerProfile.routes.js";
 import sellerApplicationRoutes from "./routes/sellerApplication.routes.js";
 import productDetailsRoutes from "./routes/product-details.routes.js";
 import productDiscoveryRoutes from "./routes/product-discovery.routes.js";
+import buyerRoutes from "./routes/buyer.routes.js";
+import publicSellerRoutes from "./routes/publicSeller.routes.js";
 import {
   verifyToken,
   verifyAdmin,
@@ -19,12 +21,26 @@ import {
 } from "./middlewares/auth.middleware.js";
 
 const app = express();
+const allowedOrigins = new Set(
+  (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || "http://localhost:3000")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+);
 
 // Middleware
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      callback(new Error("Origin is not allowed by CORS."));
+    },
     credentials: true,
+    exposedHeaders: ["Content-Disposition"],
   })
 );
 
@@ -43,6 +59,8 @@ app.use("/api/seller/profile", sellerProfileRoutes);
 app.use("/api/seller-applications", sellerApplicationRoutes);
 app.use("/api/product-details", productDetailsRoutes);
 app.use("/api/product-discovery", productDiscoveryRoutes);
+app.use("/api/buyer", buyerRoutes);
+app.use("/api/sellers", publicSellerRoutes);
 // General Protected Route
 app.get("/api/test/protected", verifyToken, (req, res) => {
   res.status(200).json({
