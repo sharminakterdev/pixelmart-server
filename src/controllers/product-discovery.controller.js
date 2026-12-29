@@ -1,14 +1,11 @@
 
 import Product from "../models/Product.js";
 import Review from "../models/Review.js";
+import { getRecommendedProductIds } from "../services/gemini.service.js";
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// NOTE: Product categories are now served by category.controller.js
-// (getActiveCategories) from the managed `categories` collection.
-// The previous implementation (Product.distinct on approved products)
-// depended on existing approved products and has been removed.
-
+// Marketplace highlights
 export const getMarketplaceHighlights = async (_req, res) => {
   try {
     const [creators, reviews] = await Promise.all([
@@ -113,6 +110,7 @@ export const getMarketplaceHighlights = async (_req, res) => {
   }
 };
 
+// Seller information
 const sellerLookupStage = {
   $lookup: {
     from: "user",
@@ -131,6 +129,7 @@ const sellerLookupStage = {
   },
 };
 
+// Product review information
 const reviewLookupStage = {
   $lookup: {
     from: "reviews",
@@ -165,6 +164,7 @@ const reviewStatsStage = {
   },
 };
 
+// Product discovery, search, filter and pagination
 export const discoverProducts = async (req, res) => {
   try {
     const {
@@ -182,9 +182,11 @@ export const discoverProducts = async (req, res) => {
     const minPriceValue = minPrice === "" ? undefined : minPrice;
     const maxPriceValue = maxPrice === "" ? undefined : maxPrice;
     const minRatingValue = minRating === "" ? undefined : minRating;
+
     const currentPage = Math.max(1, Number.parseInt(page, 10) || 1);
     const pageLimit = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 8));
     const skip = (currentPage - 1) * pageLimit;
+
     const numericFilters = {
       minPrice: minPriceValue,
       maxPrice: maxPriceValue,
@@ -192,7 +194,10 @@ export const discoverProducts = async (req, res) => {
     };
 
     for (const [field, value] of Object.entries(numericFilters)) {
-      if (value !== undefined && (!Number.isFinite(Number(value)) || Number(value) < 0)) {
+      if (
+        value !== undefined &&
+        (!Number.isFinite(Number(value)) || Number(value) < 0)
+      ) {
         return res.status(400).json({
           success: false,
           message: `${field} must be a non-negative number.`,
@@ -226,15 +231,22 @@ export const discoverProducts = async (req, res) => {
       popular: { totalSales: -1 },
       rating: { averageRating: -1 },
     });
+
     const sortQuery = sortOptions[sort] || sortOptions.newest;
     const match = { status: "approved" };
 
     if (category.trim()) {
-      match.category = { $regex: `^${escapeRegex(category.trim())}$`, $options: "i" };
+      match.category = {
+        $regex: `^${escapeRegex(category.trim())}$`,
+        $options: "i",
+      };
     }
 
     if (fileType.trim()) {
-      match.fileType = { $regex: `^${escapeRegex(fileType.trim())}$`, $options: "i" };
+      match.fileType = {
+        $regex: `^${escapeRegex(fileType.trim())}$`,
+        $options: "i",
+      };
     }
 
     const pipeline = [
@@ -260,12 +272,14 @@ export const discoverProducts = async (req, res) => {
     const price = {};
     if (minPriceValue !== undefined) price.$gte = Number(minPriceValue);
     if (maxPriceValue !== undefined) price.$lte = Number(maxPriceValue);
+
     if (Object.keys(price).length) {
       pipeline.push({ $match: { effectivePrice: price } });
     }
 
     if (search.trim()) {
       const searchRegex = new RegExp(escapeRegex(search.trim()), "i");
+
       pipeline.push(
         sellerLookupStage,
         {
@@ -284,7 +298,8 @@ export const discoverProducts = async (req, res) => {
       );
     }
 
-    const needsReviewStats = minRatingValue !== undefined || sort === "rating";
+    const needsReviewStats =
+      minRatingValue !== undefined || sort === "rating";
 
     if (needsReviewStats) {
       pipeline.push(reviewLookupStage, reviewStatsStage);
@@ -341,6 +356,7 @@ export const discoverProducts = async (req, res) => {
     );
 
     const [result] = await Product.aggregate(pipeline);
+
     const products = result?.data || [];
     const totalProducts = result?.total[0]?.count || 0;
     const totalPages = Math.ceil(totalProducts / pageLimit);
@@ -372,8 +388,10 @@ export const discoverProducts = async (req, res) => {
   }
 };
 
+// Gemini AI product recommendations
 export const recommendProducts = async (req, res) => {
-  const prompt = typeof req.body?.query === "string" ? req.body.query.trim() : "";
+  const prompt =
+    typeof req.body?.query === "string" ? req.body.query.trim() : "";
 
   if (!prompt || prompt.length > 500) {
     return res.status(400).json({
@@ -382,7 +400,7 @@ export const recommendProducts = async (req, res) => {
     });
   }
 
-  if (!process.env.AI_API_KEY) {
+  if (!process.env.GEMINI_API_KEY) {
     return res.status(503).json({
       success: false,
       message: "AI recommendations are not configured yet.",
@@ -391,74 +409,45 @@ export const recommendProducts = async (req, res) => {
 
   try {
     const products = await Product.find({ status: "approved" })
-      .select("_id name shortDescription description category price discountPrice tags fileType")
+      .select(
+        "_id name shortDescription description category price discountPrice tags fileType"
+      )
       .sort({ totalSales: -1, createdAt: -1 })
       .limit(40)
       .lean();
 
-    if (products.length === 0) {
+    if (!products.length) {
       return res.status(200).json({ success: true, data: [] });
     }
 
-    const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.AI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: process.env.AI_MODEL || "gpt-4o-mini",
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content:
-              'Recommend relevant marketplace products based on the user request. Return JSON only in the shape {"productIds":["id"]}. Use only IDs present in the supplied catalog and return at most 6 IDs.',
-          },
-          {
-            role: "user",
-            content: JSON.stringify({
-              request: prompt,
-              catalog: products.map((product) => ({
-                id: product._id.toString(),
-                name: product.name,
-                description: product.shortDescription || product.description,
-                category: product.category,
-                price: product.discountPrice ?? product.price,
-                tags: product.tags,
-                fileType: product.fileType,
-              })),
-            }),
-          },
-        ],
-      }),
-    });
+    const { productIds = [] } = await getRecommendedProductIds(
+      prompt,
+      products
+    );
 
-    if (!aiResponse.ok) {
-      console.error("AI recommendation provider returned", aiResponse.status);
-      return res.status(502).json({
-        success: false,
-        message: "Recommendations are temporarily unavailable. Please try again.",
-      });
-    }
+    const allowedIds = new Set(
+      products.map((product) => product._id.toString())
+    );
 
-    const completion = await aiResponse.json();
-    const recommendation = JSON.parse(completion.choices?.[0]?.message?.content || "{}");
-    const allowedIds = new Set(products.map((product) => product._id.toString()));
-    const recommendedIds = Array.isArray(recommendation.productIds)
-      ? recommendation.productIds.filter((id) => allowedIds.has(id)).slice(0, 6)
-      : [];
-    const byId = new Map(products.map((product) => [product._id.toString(), product]));
+    const recommendedIds = [
+      ...new Set(productIds.filter((id) => allowedIds.has(id))),
+    ].slice(0, 6);
+
+    const productMap = new Map(
+      products.map((product) => [product._id.toString(), product])
+    );
 
     return res.status(200).json({
       success: true,
-      data: recommendedIds.map((id) => byId.get(id)),
+      data: recommendedIds.map((id) => productMap.get(id)),
     });
   } catch (error) {
-    console.error("AI recommendation error:", error);
+    console.error("Gemini recommendation error:", error);
+
     return res.status(502).json({
       success: false,
       message: "Recommendations are temporarily unavailable. Please try again.",
     });
   }
 };
+
