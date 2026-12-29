@@ -1,7 +1,10 @@
 
 import Product from "../models/Product.js";
 import Review from "../models/Review.js";
-import { getRecommendedProductIds } from "../services/gemini.service.js";
+import {
+  getProductRecommendations,
+  MAX_RECOMMENDATIONS,
+} from "../services/gemini.service.js";
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -408,9 +411,10 @@ export const recommendProducts = async (req, res) => {
   }
 
   try {
+    // Only approved products are ever eligible for recommendation.
     const products = await Product.find({ status: "approved" })
       .select(
-        "_id name shortDescription description category price discountPrice tags fileType"
+        "_id name shortDescription description category price discountPrice tags fileType thumbnail rating"
       )
       .sort({ totalSales: -1, createdAt: -1 })
       .limit(40)
@@ -420,26 +424,85 @@ export const recommendProducts = async (req, res) => {
       return res.status(200).json({ success: true, data: [] });
     }
 
-    const { productIds = [] } = await getRecommendedProductIds(
-      prompt,
-      products
-    );
+    const recommendations = await getProductRecommendations(prompt, products);
 
+    // Validate every AI-generated ID against the retrieved catalog,
+    // drop duplicates and enforce the maximum recommendation count.
     const allowedIds = new Set(
       products.map((product) => product._id.toString())
     );
+    const seenIds = new Set();
+    const validRecommendations = [];
 
-    const recommendedIds = [
-      ...new Set(productIds.filter((id) => allowedIds.has(id))),
-    ].slice(0, 6);
+    for (const entry of recommendations) {
+      if (!allowedIds.has(entry.id) || seenIds.has(entry.id)) continue;
+      seenIds.add(entry.id);
+      validRecommendations.push(entry);
+      if (validRecommendations.length >= MAX_RECOMMENDATIONS) break;
+    }
+
+    if (!validRecommendations.length) {
+      return res.status(200).json({ success: true, data: [] });
+    }
 
     const productMap = new Map(
       products.map((product) => [product._id.toString(), product])
     );
 
+    const recommendedProducts = validRecommendations.map((entry) =>
+      productMap.get(entry.id)
+    );
+
+    // Real review statistics so the UI can show a trustworthy rating.
+    const reviewStats = await Review.aggregate([
+      {
+        $match: {
+          product: { $in: recommendedProducts.map((product) => product._id) },
+          isRemoved: { $ne: true },
+        },
+      },
+      {
+        $group: {
+          _id: "$product",
+          reviewCount: { $sum: 1 },
+          averageRating: { $avg: "$rating" },
+        },
+      },
+    ]);
+
+    const statsMap = new Map(
+      reviewStats.map((stat) => [stat._id.toString(), stat])
+    );
+
+    const data = recommendedProducts.map((product) => {
+      const stats = statsMap.get(product._id.toString());
+      const match = validRecommendations.find(
+        (entry) => entry.id === product._id.toString()
+      );
+
+      return {
+        _id: product._id,
+        name: product.name,
+        description: product.description,
+        shortDescription: product.shortDescription,
+        category: product.category,
+        price: product.price,
+        discountPrice: product.discountPrice ?? null,
+        thumbnail: product.thumbnail,
+        fileType: product.fileType,
+        tags: product.tags || [],
+        averageRating: stats
+          ? Math.round(stats.averageRating * 10) / 10
+          : null,
+        reviewCount: stats?.reviewCount || 0,
+        // Only surfaced when the AI actually produced one; never invented.
+        reason: match?.reason || null,
+      };
+    });
+
     return res.status(200).json({
       success: true,
-      data: recommendedIds.map((id) => productMap.get(id)),
+      data,
     });
   } catch (error) {
     console.error("Gemini recommendation error:", error);
