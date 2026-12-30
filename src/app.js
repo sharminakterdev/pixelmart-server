@@ -13,6 +13,7 @@ import productDetailsRoutes from "./routes/product-details.routes.js";
 import productDiscoveryRoutes from "./routes/product-discovery.routes.js";
 import buyerRoutes from "./routes/buyer.routes.js";
 import publicSellerRoutes from "./routes/publicSeller.routes.js";
+import aiChatRoutes from "./routes/ai-chat.routes.js";
 import {
   verifyToken,
   verifyAdmin,
@@ -59,6 +60,7 @@ app.use("/api/seller/profile", sellerProfileRoutes);
 app.use("/api/seller-applications", sellerApplicationRoutes);
 app.use("/api/product-details", productDetailsRoutes);
 app.use("/api/product-discovery", productDiscoveryRoutes);
+app.use("/api/ai", aiChatRoutes);
 app.use("/api/buyer", buyerRoutes);
 app.use("/api/sellers", publicSellerRoutes);
 // General Protected Route

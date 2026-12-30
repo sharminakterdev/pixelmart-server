@@ -21,7 +21,7 @@ const hasPaidPurchase = async (buyerId, productId) =>
   Order.exists({
     buyerId,
     paymentStatus: "paid",
-    "items.productId": productId,
+    "items.productId": new mongoose.Types.ObjectId(productId),
   });
 
 export const createBuyerReview = async (req, res) => {
@@ -37,10 +37,25 @@ export const createBuyerReview = async (req, res) => {
     if (!product) {
       return res.status(404).json({ success: false, message: "Approved product not found." });
     }
-    if (product.seller === req.user.id) {
+
+    // DIAGNOSTIC: Log actual values and types
+    console.log("DIAG review - product.seller:", product.seller, "type:", typeof product.seller);
+    console.log("DIAG review - req.user.id:", req.user.id, "type:", typeof req.user.id);
+    console.log("DIAG review - product._id:", product._id, "type:", product._id ? product._id.constructor.name : "null");
+    console.log("DIAG review - mongoose Types.ObjectId:", mongoose.Types.ObjectId);
+    console.log("DIAG review - product._id instanceof ObjectId:", product._id instanceof mongoose.Types.ObjectId);
+
+    // Use String() comparison to handle ID format differences between
+    // product.seller (stored as STRING) and req.user.id (from Better Auth session)
+    if (String(product.seller) === String(req.user.id)) {
       return res.status(403).json({ success: false, message: "Sellers cannot review their own products." });
     }
-    if (!(await hasPaidPurchase(req.user.id, product._id))) {
+    // Use String() conversion for buyerId to handle format mismatches
+    // between req.user.id and buyerId stored in Order model
+    const buyerId = String(req.user.id);
+    console.log("DIAG review - buyerId:", buyerId, "type:", typeof buyerId);
+    console.log("DIAG review - product._id for hasPaidPurchase:", product._id, "type:", product._id ? product._id.constructor.name : "null");
+    if (!(await hasPaidPurchase(buyerId, product._id))) {
       return res.status(403).json({ success: false, message: "A completed purchase is required to review this product." });
     }
 
